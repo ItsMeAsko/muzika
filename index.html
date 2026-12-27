@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="bs" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TUZLA // MEHATRONIKA SOUND SYSTEM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Oswald', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#050608',
+            amberneon: '#f59e0b',
+            crimsonneon: '#ef4444',
+            cyberteal: '#06b6d4',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #050608;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.14), transparent 36%),
+        radial-gradient(circle at 88% 14%, rgba(6, 182, 212, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 85%, rgba(239, 68, 68, 0.09), transparent 44%),
+        linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+      color: #f3f4f6;
+      overflow-x: hidden;
+    }
+
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(14, 18, 28, 0.92), rgba(7, 9, 14, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(12px);
+    }
+
+    .track-card {
+      background: linear-gradient(145deg, rgba(16, 21, 32, 0.92), rgba(8, 10, 16, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .track-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(245, 158, 11, 0.55);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), 0 0 20px rgba(245, 158, 11, 0.15);
+    }
+    .track-card.is-playing {
+      border-color: rgba(6, 182, 212, 0.85);
+      box-shadow: 0 0 28px rgba(6, 182, 212, 0.28);
+    }
+
+    .scanlines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    @keyframes eqPulse {
+      0%, 100% { transform: scaleY(0.18); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      transform-origin: bottom;
+      animation: eqPulse 0.72s ease-in-out infinite;
+    }
+    .eq-paused .eq-bar {
+      animation-play-state: paused;
+      transform: scaleY(0.18);
+    }
+
+    @keyframes liveGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(239, 68, 68, 0.8); opacity: 1; }
+      50% { box-shadow: 0 0 16px rgba(239, 68, 68, 0.4); opacity: 0.55; }
+    }
+    .live-dot {
+      animation: liveGlow 1.3s ease-in-out infinite;
+    }
+
+    input[type="range"] { accent-color: #f59e0b; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #050608; }
+    ::-webkit-scrollbar-thumb { background: #272d3d; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
+  </style>
+</head>
+<body class="font-sans antialiased pb-32 selection:bg-amber-500 selection:text-black">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-20 right-4 z-[95] hidden max-w-sm rounded-xl border border-amber-400/60 bg-slate-950/95 px-4 py-3 font-mono text-xs text-amber-200 shadow-2xl backdrop-blur-md"></div>
+
+  <!-- Optional external audio element when user pastes a custom URL -->
+  <audio id="externalAudio" crossorigin="anonymous" class="hidden"></audio>
+
+  <!-- ================= 1. HEADER & NAVIGATION ================= -->
+  <header class="sticky top-0 z-50 border-b border-white/10 bg-[#050608]/92 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <a href="#top" class="flex items-center gap-3 group">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/70 bg-gradient-to-br from-amber-500/25 via-red-500/15 to-cyan-500/25 shadow-[0_0_18px_rgba(245,158,11,0.3)]">
+          <span class="font-display text-lg font-bold tracking-wider text-amber-400">TM</span>
+        </div>
+        <div class="leading-tight">
+          <div class="font-display text-base font-bold uppercase tracking-wider text-white sm:text-xl group-hover:text-amber-400 transition">
+            TUZLA // MEHATRONIKA SOUND SYSTEM
+          </div>
+          <div class="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-cyan-400">
+            <span class="live-dot inline-block h-2 w-2 rounded-full bg-red-500"></span>
+            <span>LIVE WEB AUDIO ENGINE · 2 ALBUMA · 8 TRAKA</span>
+          </div>
+        </div>
+      </a>
+
+      <nav class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <a href="#albumi" class="nav-tab rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-amber-300 transition hover:bg-amber-500/20">
+          ALBUMI
+        </a>
+        <a href="#spotovi" class="nav-tab rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-cyan-300 transition hover:bg-cyan-500/20">
+          SPOTOVI
+        </a>
+        <a href="#igrica" class="nav-tab rounded-lg border border-red-500/35 bg-red-500/10 px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-red-300 transition hover:bg-red-500/20">
+          IGRICA (SEJDONI)
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="mx-auto max-w-7xl px-4 sm:px-6">
+
+    <!-- ================= HERO BANNER ================= -->
+    <section class="py-8 sm:py-12">
+      <div class="glass-panel relative overflow-hidden rounded-3xl p-6 sm:p-10">
+        <div class="scanlines pointer-events-none absolute inset-0 opacity-35"></div>
+        <div class="relative z-10 grid items-center gap-8 lg:grid-cols-12">
+          <div class="lg:col-span-8">
+            <div class="mb-4 inline-flex flex-wrap items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-red-300">
+              <span class="live-dot h-2 w-2 rounded-full bg-red-500"></span>
+              UNDERGROUND BALKAN CLUB · TEŠANJ · MALEŠIĆI · TRNOVCI · TUZLA
+            </div>
+            <h1 class="font-display text-4xl font-bold uppercase leading-[0.95] tracking-tight text-white sm:text-6xl">
+              TUZLA // <span class="bg-gradient-to-r from-amber-400 via-red-400 to-cyan-400 bg-clip-text text-transparent">MEHATRONIKA</span>
+              <br />SOUND SYSTEM
+            </h1>
+            <p class="mt-4 max-w-2xl text-sm leading-relaxed text-gray-300 sm:text-base">
+              Dva brutalna albuma sa ugrađenim multi-kanalnim <span class="font-mono text-amber-300">Web Audio API</span> sintisajzerom
+              prilagođenim svakom žanru — od 808 sarajevskog trap-popa i industrijskog breakbeata do funk/dub groova i spore 95 BPM sevdah-folk kafanske balade.
+              Plus reaktivni Canvas spotovi i kompletna arkadna igrica <span class="font-mono text-cyan-300">SEJDONI: COW NIGHT RUN</span>.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center gap-3">
+              <button onclick="playTrackByIndex(0)" class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-black shadow-[0_0_24px_rgba(245,158,11,0.4)] transition hover:brightness-110 active:scale-95">
+                ▶ Pokreni Album I
+              </button>
+              <a href="#spotovi" class="inline-flex items-center gap-2 rounded-xl border border-cyan-500/45 bg-cyan-500/10 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-cyan-300 transition hover:bg-cyan-500/20">
+                🎬 Spotovi &amp; Vizuali
+              </a>
+              <a href="#igrica" class="inline-flex items-center gap-2 rounded-xl border border-red-500/45 bg-red-500/10 px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-red-300 transition hover:bg-red-500/20">
+                🎮 Igraj Sejdonija
+              </a>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4">
+            <div class="rounded-2xl border border-white/10 bg-black/65 p-5">
+              <div class="mb-3 flex items-center justify-between font-mono text-[11px] uppercase tracking-widest text-gray-400">
+                <span>LIVE SYNTH ENGINE</span>
+                <span id="heroStatus" class="text-amber-400 font-bold">STANDBY</span>
+              </div>
+              <div id="heroEq" class="eq-paused flex h-24 items-end justify-between gap-1.5 px-1"></div>
+              <div class="mt-4 grid grid-cols-3 gap-2 border-t border-white/10 pt-3 text-center font-mono">
+                <div>
+                  <div class="text-lg font-bold text-amber-400">2</div>
+                  <div class="text-[10px] uppercase text-gray-500">Albuma</div>
+                </div>
+                <div>
+                  <div class="text-lg font-bold text-cyan-400">8</div>
+                  <div class="text-[10px] uppercase text-gray-500">Traka</div>
+                </div>
+                <div>
+                  <div class="text-lg font-bold text-red-400">3</div>
+                  <div class="text-[10px] uppercase text-gray-500">Spota</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 2. ALBUMI SECTION ================= -->
+    <section id="albumi" class="scroll-mt-24 py-8 space-y-12">
+      <!-- ALBUM 1 -->
+      <div>
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-amber-500/40 pb-3">
+          <div>
+            <div class="font-mono text-xs uppercase tracking-[0.25em] text-amber-400">ALBUM 1 · 4 TRAKE</div>
+            <h2 class="font-display text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl">LIKOVI IZ EKIPE</h2>
+          </div>
+          <p class="font-mono text-xs text-gray-400">Dženo iz Tešnja · Sejdo iz Malešića · Asko iz Trnovaca</p>
+        </div>
+        <div id="album1Grid" class="grid gap-4 md:grid-cols-2"></div>
+      </div>
+
+      <!-- ALBUM 2 -->
+      <div>
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-cyan-500/40 pb-3">
+          <div>
+            <div class="font-mono text-xs uppercase tracking-[0.25em] text-cyan-400">ALBUM 2 · 4 TRAKE</div>
+            <h2 class="font-display text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl">OSTALE PJESME</h2>
+          </div>
+          <p class="font-mono text-xs text-gray-400">Kafanske balade &amp; noćni Sarajevo trap-pop</p>
+        </div>
+        <div id="album2Grid" class="grid gap-4 md:grid-cols-2"></div>
+      </div>
+    </section>
+
+    <!-- ================= 3. SPOTOVI SECTION ================= -->
+    <section id="spotovi" class="scroll-mt-24 py-10">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-cyan-500/40 pb-3">
+        <div>
+          <div class="font-mono text-xs uppercase tracking-[0.25em] text-cyan-400">SPOTOVI // VIZUALI</div>
+          <h2 class="font-display text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl">REAKTIVNI CANVAS SPOTOVI</h2>
+        </div>
+        <p class="font-mono text-xs text-gray-400">Sinhronizovano sa Web Audio ritmom + podrška za direktni MP4/URL</p>
+      </div>
+
+      <!-- Honest Inline Technical Note -->
+      <div class="mb-6 rounded-2xl border border-amber-500/35 bg-amber-500/5 px-4 py-3 font-mono text-xs leading-relaxed text-amber-200/90">
+        <span class="font-bold text-amber-400">NAPOMENA O LINKOVIMA:</span>
+        Sigurnosna pravila web browsera ne dozvoljavaju automatsko izvlačenje sirovih audio/video streamova iz privatnih linkova iz historije chata
+        (<span class="text-cyan-300">share.gemini.google/...</span>). Zato stranica odmah radi bez ikakvog uploada koristeći ugrađeni multi-kanalni
+        <span class="text-white">Web Audio API</span> sintisajzer i reaktivne HTML5 Canvas spotove — a na svakoj kartici možeš zalijepiti i svoj direktni
+        <span class="text-white">.mp3 / .mp4 / stream URL</span> ako želiš zamijeniti ugrađeni zvuk ili video.
+      </div>
+
+      <div id="spotsGrid" class="grid gap-5 md:grid-cols-3"></div>
+    </section>
+
+    <!-- ================= 4. EMBEDDED GAME SECTION ================= -->
+    <section id="igrica" class="scroll-mt-24 py-10">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-red-500/40 pb-3">
+        <div>
+          <div class="font-mono text-xs uppercase tracking-[0.25em] text-red-400">ARCADE CABINET · IZOLOVANI IFRAME</div>
+          <h2 class="font-display text-3xl font-bold uppercase tracking-wide text-white sm:text-4xl">SEJDONI: COW NIGHT RUN</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="focusGameBtn" class="rounded-xl border border-cyan-500/45 bg-cyan-500/15 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-cyan-300 transition hover:bg-cyan-500/25">
+            🎮 PLAY / FOCUS
+          </button>
+          <button id="fullscreenGameBtn" class="rounded-xl border border-amber-500/50 bg-amber-500/15 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-amber-300 transition hover:bg-amber-500/25">
+            ⛶ FULLSCREEN
+          </button>
+        </div>
+      </div>
+
+      <div id="gameCabinet" class="glass-panel overflow-hidden rounded-3xl border border-amber-500/35 p-2 sm:p-3">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2 px-2 font-mono text-[11px] text-gray-400">
+          <span>KONTROLE: <span class="text-amber-300">A/D</span> Kretanje · <span class="text-amber-300">SPACE</span> Skok &amp; Povuci kravu · <span class="text-cyan-300">E</span> Mač / Baklja · <span class="text-red-300">P</span> Pauza</span>
+          <span class="text-cyan-400">HIGH SCORE → LOCALSTORAGE</span>
+        </div>
+        <iframe
+          id="gameFrame"
+          title="SEJDONI: COW NIGHT RUN"
+          class="h-[540px] w-full rounded-2xl border border-white/10 bg-[#0b0e17] sm:h-[600px]"
+          sandbox="allow-scripts allow-same-origin"
+        ></iframe>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= 5. PERSISTENT BOTTOM MINI-PLAYER ================= -->
+  <footer class="fixed bottom-0 left-0 right-0 z-50 border-t border-white/15 bg-[#06080e]/95 backdrop-blur-xl shadow-[0_-12px_40px_rgba(0,0,0,0.85)]">
+    <div class="mx-auto max-w-7xl px-3 py-2.5 sm:px-6">
+      <div class="grid items-center gap-3 md:grid-cols-12">
+        <!-- Now Playing -->
+        <div class="flex items-center gap-3 md:col-span-4 min-w-0">
+          <div id="miniArt" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/50 bg-gradient-to-br from-amber-500/20 to-cyan-500/20 font-display text-sm font-bold text-amber-300">
+            01
+          </div>
+          <div class="min-w-0">
+            <div id="miniTitle" class="truncate font-display text-sm font-bold uppercase tracking-wide text-white">Dženo iz Tešnja (Sejdoni)</div>
+            <div id="miniMeta" class="truncate font-mono text-[11px] text-gray-400">Balkan Funk / Dub Groove · 105 BPM</div>
+          </div>
+        </div>
+
+        <!-- Controls & Mini EQ -->
+        <div class="flex flex-col items-center gap-1 md:col-span-5">
+          <div class="flex items-center gap-3">
+            <button id="prevBtn" title="Prethodna" class="rounded-lg p-1.5 text-gray-300 transition hover:bg-white/10 hover:text-amber-400">
+              <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button id="playPauseBtn" title="Play / Pause" class="flex h-9 w-9 items-center justify-center rounded-full bg-amber-500 text-black shadow-[0_0_16px_rgba(245,158,11,0.45)] transition hover:bg-amber-400 active:scale-95">
+              <svg id="playIcon" class="h-5 w-5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="pauseIcon" class="hidden h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button id="nextBtn" title="Sljedeća" class="rounded-lg p-1.5 text-gray-300 transition hover:bg-white/10 hover:text-amber-400">
+              <svg class="h-5 w-5 fill-current" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+            <div id="miniEq" class="eq-paused ml-2 flex h-5 items-end gap-0.5">
+              <div class="eq-bar w-1 rounded-t bg-amber-400 h-full" style="animation-delay:0.0s"></div>
+              <div class="eq-bar w-1 rounded-t bg-cyan-400 h-3/4" style="animation-delay:0.15s"></div>
+              <div class="eq-bar w-1 rounded-t bg-red-400 h-5/6" style="animation-delay:0.3s"></div>
+              <div class="eq-bar w-1 rounded-t bg-amber-300 h-2/3" style="animation-delay:0.45s"></div>
+              <div class="eq-bar w-1 rounded-t bg-cyan-300 h-full" style="animation-delay:0.6s"></div>
+            </div>
+          </div>
+          <div id="miniSourceLabel" class="font-mono text-[10px] text-cyan-400">WEB AUDIO SYNTH · SPREMNO</div>
+        </div>
+
+        <!-- Volume & Lyrics -->
+        <div class="hidden items-center justify-end gap-3 md:flex md:col-span-3">
+          <div class="flex items-center gap-1.5">
+            <svg class="h-4 w-4 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="0.7" class="h-1 w-20 cursor-pointer rounded-lg bg-white/15" />
+          </div>
+          <button onclick="openLyricsModal(currentTrackIndex)" class="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-gray-200 hover:border-amber-500/50 hover:text-amber-300">
+            Tekst
+          </button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= MODALS ================= -->
+  <!-- LYRICS MODAL -->
+  <div id="lyricsModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+    <div class="glass-panel relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-amber-500/40 p-6 sm:p-8">
+      <button onclick="closeModal('lyricsModal')" class="absolute right-4 top-4 rounded-lg border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs text-gray-300 hover:bg-white/15">ZATVORI</button>
+      <div id="lyricsMeta" class="font-mono text-xs uppercase tracking-widest text-amber-400"></div>
+      <h3 id="lyricsTitle" class="mt-1 font-display text-3xl font-bold uppercase text-white"></h3>
+      <pre id="lyricsBody" class="mt-5 whitespace-pre-wrap rounded-2xl border border-white/10 bg-black/55 p-5 font-mono text-xs leading-relaxed text-gray-200 sm:text-sm"></pre>
+    </div>
+  </div>
+
+  <!-- URL / LINK MODAL -->
+  <div id="urlModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+    <div class="glass-panel relative w-full max-w-lg rounded-3xl border border-cyan-500/40 p-6">
+      <button onclick="closeModal('urlModal')" class="absolute right-4 top-4 rounded-lg border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs text-gray-300 hover:bg-white/15">ZATVORI</button>
+      <div class="font-mono text-xs uppercase tracking-widest text-cyan-400">Vanjski link / stream</div>
+      <h3 id="urlModalTitle" class="mt-1 font-display text-2xl font-bold uppercase text-white"></h3>
+      <p class="mt-2 text-xs text-gray-400">
+        Zalijepi direktni <span class="font-mono text-amber-300">.mp3 / .mp4 / stream URL</span> (ili share link kao bilješku). Ako je link direktni audio fajl, plejer će ga odmah svirati umjesto sintisajzera.
+      </p>
+      <input id="customUrlInput" type="url" placeholder="https://..." class="mt-4 w-full rounded-xl border border-white/15 bg-black/70 px-4 py-2.5 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none" />
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button id="saveUrlBtn" class="flex-1 rounded-xl bg-cyan-500 px-4 py-2.5 font-mono text-xs font-bold uppercase text-black hover:bg-cyan-400">Sačuvaj &amp; Primijeni</button>
+        <button id="resetUrlBtn" class="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 font-mono text-xs text-gray-300 hover:bg-white/15">Vrati Synth</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPOT VISUALIZER / VIDEO MODAL -->
+  <div id="spotModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/92 p-3 sm:p-6 backdrop-blur-lg">
+    <div class="glass-panel relative w-full max-w-4xl overflow-hidden rounded-3xl border border-cyan-500/45 p-4 sm:p-6">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div id="spotModalSub" class="font-mono text-[11px] uppercase tracking-widest text-cyan-400">CANVAS SPOT VISUALIZER</div>
+          <h3 id="spotModalTitle" class="font-display text-2xl font-bold uppercase text-white"></h3>
+        </div>
+        <button onclick="closeSpotModal()" class="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-xs text-gray-200 hover:bg-white/15">
+          ZATVORI
+        </button>
+      </div>
+
+      <div class="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-black">
+        <canvas id="spotCanvas" class="h-full w-full block"></canvas>
+        <video id="spotExternalVideo" controls playsinline class="hidden h-full w-full bg-black"></video>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <input id="spotVideoUrlInput" type="url" placeholder="Opcionalno: zalijepi direktni .mp4 URL za ovaj spot..." class="flex-1 min-w-[220px] rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none" />
+        <button id="applySpotUrlBtn" class="rounded-xl bg-amber-500 px-4 py-2 font-mono text-xs font-bold uppercase text-black hover:bg-amber-400">Učitaj Video</button>
+        <button id="useCanvasSpotBtn" class="rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-gray-300 hover:bg-white/15">Canvas Vizual</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APPLICATION SCRIPT ================= -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. TRACKS & SPOTS DATA
+    // ---------------------------------------------------------
+    const TRACKS = [
+      // ALBUM 1: LIKOVI IZ EKIPE
+      {
+        id: 1, album: 1, num: '01',
+        title: 'Dženo iz Tešnja (Sejdoni)',
+        genre: 'Balkan Funk / Dub Groove',
+        bpm: 105,
+        engine: 'funk',
+        accent: 'amber',
+        lyrics: `[Intro]\nTešanj noću, tvrđava sija,\nDženo zvani Sejdoni, ritam se svija.\n\n[Verse 1]\nBas linija duboka, Rhodes se razlijeva,\nKroz uske mahale stari groove odjekiva.\nNe treba žurba, samo čist takt,\nSejdoni zna mjeru — svaki korak je fact.\n\n[Chorus]\nDženo iz Tešnja, dub i funk u krvi,\nKad padne noć, mi smo uvijek prvi.\nNema tu stresa, samo topli dim,\nEkipa je jaka dok vozimo s njim.`
+      },
+      {
+        id: 2, album: 1, num: '02',
+        title: 'Sejdo iz Malešića (Mujke)',
+        genre: 'Modern Sarajevo Trap-Pop / 808',
+        bpm: 130,
+        engine: 'trap',
+        accent: 'cyan',
+        lyrics: `[Intro]\nMalešići... 808 se budi. Drop na 130.\n\n[Verse 1]\nSiđem s brda, u glavi grid i takt,\nSejdo vrsni majstor, svaki frame je fact.\nZnalac iz Malešića, clean syntax,\nDok drugi gube signal, ja držim lock.\n\n[Chorus]\nMajstor iz Malešića, high voltage u krvi,\nKad krene 808, svi su opet prvi.\nNema tu priče, samo hook i dim,\nSejdo zna zanat, mi letimo s njim.`
+      },
+      {
+        id: 3, album: 1, num: '03',
+        title: 'Asko iz Trnovaca (21 stepen)',
+        genre: 'Industrial Electro-Breakbeat',
+        bpm: 114,
+        engine: 'electro',
+        accent: 'red',
+        lyrics: `[Intro]\nSolidWorks, ABB, RelTool... 21 stepen.\n\n[Verse 1]\nHladan breakbeat reže noćni zrak,\nAsko iz Trnovaca, precizan k'o znak.\nSvaki stepen mjeri, svaka osa štima,\nMehatronika radi dok spavašina.\n\n[Chorus]\nDvadeset i jedan stepen, čelik i kod,\nKad Asko pokrene, trese se pod.\nNema greške u petlji, signal je čist,\nIndustrial ritam, hladan k'o list.`
+      },
+      {
+        id: 4, album: 1, num: '04',
+        title: 'Paket za tvoje snove (Sejdo-XX)',
+        genre: 'Balkan Trap-Pop Club Mix',
+        bpm: 130,
+        engine: 'trap',
+        accent: 'amber',
+        lyrics: `[Intro]\nSejdo-XX... 5 u 1 paket iz Malešića!\n\n[Verse 1]\nDoktor za preglede, vodoinstalater u akciji,\nDostavljač vruće pizze na noćnoj lokaciji.\nBiznis i zadovoljstvo, noćna patrola,\nCijela sala gori kad krene ova rola.\n\n[Chorus]\nPaket za tvoje snove, 100% balkanski šarm,\nNe trebaju baterije, samo čisti alarm.\nSejdo iz Malešića, klub gori sav,\nSvaki naš drop je totalni haos i lav.`
+      },
+
+      // ALBUM 2: OSTALE PJESME
+      {
+        id: 5, album: 2, num: '05',
+        title: 'Tuzlanska večer (Tuzla nas čeka)',
+        genre: 'Classic Bosnian Sevdah-Folk Kafana Ballad',
+        bpm: 95,
+        engine: 'folk',
+        accent: 'amber',
+        lyrics: `[Intro]\nEh, Tuzlo... Kad se spusti noć na mahale.\n\n[Verse 1]\nZa istim stolom tri stara druga,\nSejdoni šuti, u očima tuga.\nMujke-Sejdo čašu polako vrti,\nU ovoj noći sve se oprosti.\nAskona gleda kroz maglu grada,\nGdje ode mladost, gdje osta nada.\n\n[Chorus]\nO, Tuzlo ravna, svjetla se gase,\nDok harmonika zove alase.\nSejdoni, Mujke, Askona s nama,\nU srcu pjesma, u čaši tama.`
+      },
+      {
+        id: 6, album: 2, num: '06',
+        title: 'Sarajevo u retrovizoru',
+        genre: 'Night Drive Trap-Pop',
+        bpm: 128,
+        engine: 'trap',
+        accent: 'cyan',
+        lyrics: `[Intro]\nNoćna vožnja, kiša na staklu...\n\n[Verse 1]\nSvjetla grada ostaju iza nas,\nU gepeku sub, u autu jak bas.\nKrivina za krivinom, kazaljka raste,\nDok neonske boje na asfaltu gase.\n\n[Chorus]\nSarajevo u retrovizoru, dim i led,\nNaš ritam nikad ne gubi red.\nSamo naprijed, gas do poda,\nOvo je naša noćna sloboda.`
+      },
+      {
+        id: 7, album: 2, num: '07',
+        title: 'Novalija (Kafanski hit)',
+        genre: 'Classic Bosnian Folk Ballad',
+        bpm: 95,
+        engine: 'folk',
+        accent: 'red',
+        lyrics: `[Intro]\n(Harmonika lagano uvodi kafanski ritam...)\n\n[Verse 1]\nDošao je tiho, sjeo za kraj stola,\nU očima njegovim stara tuga i bola.\nSvirajte mu, momci, onu što zna duša,\nNoćas se u kafani samo istina sluša.\n\n[Chorus]\nHej, Novalija, natoči još jednu,\nZa svaku ljubav davno izgubljenu.\nNek' harmonika plače do rane zore,\nDok se sjećanja u srcu bore.`
+      },
+      {
+        id: 8, album: 2, num: '08',
+        title: 'Nevresa (Balada iz duše)',
+        genre: 'Classic Bosnian Folk Ballad',
+        bpm: 95,
+        engine: 'folk',
+        accent: 'amber',
+        lyrics: `[Intro]\n(Sjetna violina i mekani ritam gitare...)\n\n[Verse 1]\nIme tvoje tiho vjetar noću nosi,\nKo biser na travi, k'o suza u rosi.\nProšle su godine, al' srce ne zaboravlja,\nSvaka moja pjesma tebe pozdravlja.\n\n[Chorus]\nNevresa, tugo moja mila,\nGdje si mi u noći nestala i bila.\nDok je u meni daha i zadnjeg tona,\nOstat ćeš zauvijek moja jedina kruna.`
+      },
+    ];
+
+    const SPOTS = [
+      { id: 'spot1', trackId: 3, title: '21 stepen (Asko iz Trnovaca)', sub: 'Industrial Electro Visualizer', theme: 'electro', color: '#ef4444' },
+      { id: 'spot2', trackId: 5, title: 'Tuzla nas čeka (Sejdoni, Mujke-Sejdo & Askona)', sub: 'Kafana Night Visualizer', theme: 'folk', color: '#f59e0b' },
+      { id: 'spot3', trackId: 4, title: 'Paket za tvoje snove (Sejdo-XX)', sub: 'Sarajevo Trap-Pop Club Visualizer', theme: 'trap', color: '#06b6d4' },
+    ];
+
+    // Optional custom URLs saved by user
+    const customTrackUrls = {};
+    const customSpotUrls = {};
+
+    // ---------------------------------------------------------
+    // 2. MULTI-CHANNEL WEB AUDIO API SYNTHESIZER
+    // ---------------------------------------------------------
+    let audioCtx = null;
+    let masterGain = null;
+    let stepTimer = null;
+    let stepIndex = 0;
+    let currentTrackIndex = 0;
+    let isPlaying = false;
+    let beatEnergy = 0;
+
+    const externalAudio = document.getElementById('externalAudio');
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = parseFloat(document.getElementById('volumeSlider').value);
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playKick(time, freqStart = 140, freqEnd = 40, dur = 0.22, gainVal = 0.7) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freqStart, time);
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, time + dur);
+      g.gain.setValueAtTime(gainVal, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(time); osc.stop(time + dur + 0.02);
+      beatEnergy = 1;
+    }
+
+    function playSnare(time, dur = 0.14, gainVal = 0.28) {
+      const bufferSize = audioCtx.sampleRate * dur;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass'; filter.frequency.value = 900;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(gainVal, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      noise.connect(filter); filter.connect(g); g.connect(masterGain);
+      noise.start(time);
+    }
+
+    function playHiHat(time, dur = 0.045, gainVal = 0.12) {
+      const bufferSize = audioCtx.sampleRate * dur;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass'; filter.frequency.value = 6500;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(gainVal, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      noise.connect(filter); filter.connect(g); g.connect(masterGain);
+      noise.start(time);
+    }
+
+    function playTone(time, freq, type = 'sawtooth', dur = 0.25, gainVal = 0.16, filterFreq = 1200) {
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, time);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(filterFreq, time);
+      g.gain.setValueAtTime(gainVal, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      osc.connect(filter); filter.connect(g); g.connect(masterGain);
+      osc.start(time); osc.stop(time + dur + 0.02);
+    }
+
+    function scheduleStep(track) {
+      const now = audioCtx.currentTime;
+      const s = stepIndex % 16;
+
+      if (track.engine === 'trap') {
+        // 808 Sarajevo Trap-Pop
+        if (s === 0 || s === 6 || s === 10 || s === 14) playKick(now, 155, 36, 0.32, 0.78);
+        if (s === 4 || s === 12) playSnare(now, 0.15, 0.32);
+        if (s % 2 === 0 || s === 7 || s === 11 || s === 15) playHiHat(now, s === 15 ? 0.09 : 0.035, 0.14);
+        const arp = [220, 261.63, 293.66, 329.63, 220, 261.63, 392, 329.63];
+        if (s % 2 === 0) playTone(now, arp[(s / 2) % arp.length], 'triangle', 0.22, 0.12, 1600);
+        if (s === 0 || s === 8) playTone(now, s === 0 ? 55 : 49, 'sine', 0.55, 0.35, 300);
+      } else if (track.engine === 'electro') {
+        // Industrial Electro-Breakbeat (114 BPM)
+        if (s === 0 || s === 3 || s === 6 || s === 10) playKick(now, 160, 42, 0.18, 0.75);
+        if (s === 4 || s === 12) playSnare(now, 0.16, 0.35);
+        playHiHat(now, 0.04, s % 2 === 0 ? 0.13 : 0.08);
+        const bass = [65.41, 65.41, 77.78, 65.41, 98, 65.41, 73.42, 65.41];
+        playTone(now, bass[s % bass.length], 'sawtooth', 0.14, 0.18, 900);
+      } else if (track.engine === 'funk') {
+        // Balkan Funk / Dub Groove (105 BPM)
+        if (s === 0 || s === 5 || s === 8 || s === 13) playKick(now, 125, 45, 0.2, 0.65);
+        if (s === 4 || s === 12) playSnare(now, 0.12, 0.22);
+        if (s % 2 === 0) playHiHat(now, 0.05, 0.11);
+        const funkBass = [82.41, 0, 98, 110, 0, 82.41, 123.47, 110];
+        const f = funkBass[s % funkBass.length];
+        if (f > 0) playTone(now, f, 'triangle', 0.18, 0.28, 750);
+        if (s === 2 || s === 10) {
+          playTone(now, 329.63, 'sine', 0.32, 0.1, 1400);
+          playTone(now, 493.88, 'sine', 0.32, 0.08, 1400);
+        }
+      } else {
+        // Classic Bosnian Folk / Sevdah Kafana Ballad (95 BPM)
+        if (s === 0 || s === 8) playKick(now, 105, 48, 0.22, 0.48);
+        if (s === 4 || s === 12) playSnare(now, 0.11, 0.14);
+        if (s % 4 === 2) playHiHat(now, 0.06, 0.07);
+        // Accordion-like melancholic minor melody
+        const melody = [293.66, 329.63, 349.23, 329.63, 293.66, 261.63, 293.66, 220];
+        if (s % 2 === 0) {
+          const note = melody[(s / 2) % melody.length];
+          playTone(now, note, 'sawtooth', 0.28, 0.085, 1100);
+          playTone(now, note * 1.004, 'triangle', 0.28, 0.07, 1100);
+        }
+        if (s === 0 || s === 8) playTone(now, s === 0 ? 146.83 : 110, 'sine', 0.48, 0.18, 500);
+      }
+
+      stepIndex++;
+    }
+
+    function stopPlayback() {
+      if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+      externalAudio.pause();
+      isPlaying = false;
+      updatePlayerUI();
+    }
+
+    function playTrackByIndex(idx) {
+      currentTrackIndex = (idx + TRACKS.length) % TRACKS.length;
+      const track = TRACKS[currentTrackIndex];
+      const customUrl = customTrackUrls[track.id];
+
+      if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+      externalAudio.pause();
+
+      if (customUrl && /\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(customUrl)) {
+        externalAudio.src = customUrl;
+        externalAudio.volume = parseFloat(document.getElementById('volumeSlider').value);
+        externalAudio.play()
+          .then(() => {
+            isPlaying = true;
+            updatePlayerUI();
+            showToast(`Puštam vanjski link: ${track.title}`);
+          })
+          .catch(() => {
+            showToast('Vanjski URL nije direktan audio stream — prebacujem na Web Audio Synth.');
+            startSynthForTrack(track);
+          });
+      } else {
+        startSynthForTrack(track);
+      }
+    }
+
+    function startSynthForTrack(track) {
+      ensureAudio();
+      stepIndex = 0;
+      const stepMs = (60 / track.bpm / 4) * 1000;
+      scheduleStep(track);
+      stepTimer = setInterval(() => scheduleStep(track), stepMs);
+      isPlaying = true;
+      updatePlayerUI();
+    }
+
+    function togglePlayPause() {
+      if (isPlaying) stopPlayback();
+      else playTrackByIndex(currentTrackIndex);
+    }
+
+    // ---------------------------------------------------------
+    // 3. UI RENDERING
+    // ---------------------------------------------------------
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3600);
+    }
+
+    function buildHeroEq() {
+      const eq = document.getElementById('heroEq');
+      const colors = ['bg-amber-400', 'bg-red-400', 'bg-cyan-400', 'bg-yellow-300'];
+      eq.innerHTML = '';
+      for (let i = 0; i < 18; i++) {
+        const bar = document.createElement('div');
+        bar.className = `eq-bar w-full rounded-t-md ${colors[i % colors.length]}`;
+        bar.style.height = `${28 + Math.floor(Math.random() * 72)}%`;
+        bar.style.animationDelay = `${(i * 0.08).toFixed(2)}s`;
+        eq.appendChild(bar);
+      }
+    }
+
+    function renderTrackCard(track, index) {
+      const active = isPlaying && index === currentTrackIndex;
+      const badgeColor =
+        track.accent === 'cyan' ? 'text-cyan-300 border-cyan-500/40 bg-cyan-500/10'
+        : track.accent === 'red' ? 'text-red-300 border-red-500/40 bg-red-500/10'
+        : 'text-amber-300 border-amber-500/40 bg-amber-500/10';
+
+      return `
+        <article class="track-card flex flex-col justify-between rounded-2xl p-5 ${active ? 'is-playing' : ''}">
+          <div>
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <span class="rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold ${badgeColor}">
+                ${track.num} · ${track.bpm} BPM
+              </span>
+              <span class="font-mono text-[10px] uppercase tracking-wider text-gray-400">
+                ${customTrackUrls[track.id] ? '● VANJSKI LINK' : 'WEB AUDIO SYNTH'}
+              </span>
+            </div>
+            <h3 class="font-display text-2xl font-bold uppercase tracking-wide text-white">${track.title}</h3>
+            <p class="mt-1 font-mono text-xs text-gray-400">${track.genre}</p>
+          </div>
+          <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+            <button onclick="playTrackByIndex(${index})" class="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 font-mono text-xs font-bold uppercase text-black transition hover:bg-amber-400 active:scale-95">
+              ${active ? '⏸ Pause' : '▶ Play'}
+            </button>
+            <button onclick="openLyricsModal(${index})" class="rounded-lg border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs text-gray-200 transition hover:border-amber-500/50 hover:text-amber-300">
+              Tekst
+            </button>
+            <button onclick="openUrlModal(${track.id})" class="rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-2 font-mono text-xs text-cyan-300 transition hover:bg-cyan-500/20">
+              Dodaj link / URL
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderAlbums() {
+      document.getElementById('album1Grid').innerHTML = TRACKS.map((t, i) => t.album === 1 ? renderTrackCard(t, i) : '').join('');
+      document.getElementById('album2Grid').innerHTML = TRACKS.map((t, i) => t.album === 2 ? renderTrackCard(t, i) : '').join('');
+    }
+
+    function renderSpots() {
+      document.getElementById('spotsGrid').innerHTML = SPOTS.map((s) => `
+        <article class="glass-panel group overflow-hidden rounded-2xl flex flex-col justify-between">
+          <div onclick="openSpotModal('${s.id}')" class="relative aspect-video cursor-pointer bg-gradient-to-br from-[#0f172a] via-[#06080e] to-[#1f160d] flex items-center justify-center p-5">
+            <div class="scanlines absolute inset-0 opacity-45"></div>
+            <div class="relative z-10 text-center">
+              <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-cyan-400/50 bg-cyan-500/15 text-cyan-300 shadow-lg transition group-hover:scale-110">
+                ▶
+              </div>
+              <div class="font-display text-xl font-bold uppercase text-white">${s.title}</div>
+              <div class="mt-1 font-mono text-[11px] text-amber-300">${s.sub}</div>
+            </div>
+          </div>
+          <div class="p-4 space-y-3">
+            <button onclick="openSpotModal('${s.id}')" class="w-full rounded-xl bg-cyan-500 px-4 py-2 font-mono text-xs font-bold uppercase text-black transition hover:bg-cyan-400">
+              Pokreni spot
+            </button>
+            <input type="url" placeholder="Opcionalno: MP4 / video URL..."
+              value="${customSpotUrls[s.id] || ''}"
+              onchange="customSpotUrls['${s.id}']=this.value.trim(); showToast('URL sačuvan za spot!')"
+              class="w-full rounded-lg border border-white/10 bg-black/55 px-3 py-1.5 font-mono text-[11px] text-gray-200 focus:border-cyan-400 focus:outline-none" />
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function updatePlayerUI() {
+      const t = TRACKS[currentTrackIndex];
+      document.getElementById('miniArt').textContent = t.num;
+      document.getElementById('miniTitle').textContent = t.title;
+      document.getElementById('miniMeta').textContent = `${t.genre} · ${t.bpm} BPM`;
+      document.getElementById('miniSourceLabel').textContent = customTrackUrls[t.id]
+        ? 'VANJSKI LINK POVEZAN'
+        : (isPlaying ? 'WEB AUDIO SYNTH · SVIRA' : 'WEB AUDIO SYNTH · PAUZA');
+
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const heroEq = document.getElementById('heroEq');
+      const miniEq = document.getElementById('miniEq');
+      const heroStatus = document.getElementById('heroStatus');
+
+      if (isPlaying) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        heroEq.classList.remove('eq-paused');
+        miniEq.classList.remove('eq-paused');
+        heroStatus.textContent = 'LIVE PLAYING';
+        heroStatus.className = 'text-cyan-400 font-bold';
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        heroEq.classList.add('eq-paused');
+        miniEq.classList.add('eq-paused');
+        heroStatus.textContent = 'STANDBY';
+        heroStatus.className = 'text-amber-400 font-bold';
+      }
+      renderAlbums();
+    }
+
+    // ---------------------------------------------------------
+    // 4. MODALS & REACTIVE CANVAS SPOT VISUALIZER
+    // ---------------------------------------------------------
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function openLyricsModal(idx) {
+      const t = TRACKS[idx];
+      document.getElementById('lyricsMeta').textContent = `${t.genre} · ${t.bpm} BPM`;
+      document.getElementById('lyricsTitle').textContent = t.title;
+      document.getElementById('lyricsBody').textContent = t.lyrics;
+      openModal('lyricsModal');
+    }
+
+    let editingTrackId = null;
+    function openUrlModal(trackId) {
+      editingTrackId = trackId;
+      const t = TRACKS.find(x => x.id === trackId);
+      document.getElementById('urlModalTitle').textContent = t.title;
+      document.getElementById('customUrlInput').value = customTrackUrls[trackId] || '';
+      openModal('urlModal');
+    }
+
+    document.getElementById('saveUrlBtn').addEventListener('click', () => {
+      const url = document.getElementById('customUrlInput').value.trim();
+      if (url) customTrackUrls[editingTrackId] = url;
+      else delete customTrackUrls[editingTrackId];
+      renderAlbums();
+      closeModal('urlModal');
+      showToast('Link sačuvan!');
+    });
+
+    document.getElementById('resetUrlBtn').addEventListener('click', () => {
+      delete customTrackUrls[editingTrackId];
+      document.getElementById('customUrlInput').value = '';
+      renderAlbums();
+      closeModal('urlModal');
+      showToast('Vraćeno na ugrađeni Web Audio Synth.');
+    });
+
+    // Spot Canvas Visualizer
+    let spotRaf = null;
+    let activeSpot = null;
+    const spotCanvas = document.getElementById('spotCanvas');
+    const spotCtx = spotCanvas.getContext('2d');
+    const spotVideo = document.getElementById('spotExternalVideo');
+
+    function startSpotVisualizer() {
+      if (spotRaf) cancelAnimationFrame(spotRaf);
+      const t0 = performance.now();
+      function draw(now) {
+        const w = spotCanvas.width = spotCanvas.clientWidth || 800;
+        const h = spotCanvas.height = spotCanvas.clientHeight || 450;
+        const t = (now - t0) / 1000;
+        beatEnergy *= 0.9;
+
+        spotCtx.fillStyle = '#05060b';
+        spotCtx.fillRect(0, 0, w, h);
+
+        const col = activeSpot?.color || '#f59e0b';
+        // Pulsing background glow
+        const grad = spotCtx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 180 + beatEnergy * 160);
+        grad.addColorStop(0, col + '66');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        spotCtx.fillStyle = grad;
+        spotCtx.fillRect(0, 0, w, h);
+
+        // Bars visualizer
+        const bars = 40;
+        const bw = w / bars;
+        for (let i = 0; i < bars; i++) {
+          const wave = Math.sin(t * 5 + i * 0.45) * 0.5 + 0.5;
+          const bh = (24 + wave * 95 + beatEnergy * 85) * (activeSpot?.theme === 'folk' ? 0.72 : 1);
+          spotCtx.fillStyle = i % 3 === 0 ? '#f59e0b' : (i % 3 === 1 ? '#06b6d4' : '#ef4444');
+          spotCtx.fillRect(i * bw + 2, h - bh, bw - 4, bh);
+        }
+
+        // Center Title
+        spotCtx.fillStyle = '#ffffff';
+        spotCtx.font = 'bold 28px Oswald, sans-serif';
+        spotCtx.textAlign = 'center';
+        spotCtx.fillText((activeSpot?.title || '').toUpperCase(), w / 2, h / 2 - 8);
+        spotCtx.fillStyle = col;
+        spotCtx.font = '13px JetBrains Mono, monospace';
+        spotCtx.fillText(activeSpot?.sub || '', w / 2, h / 2 + 20);
+
+        spotRaf = requestAnimationFrame(draw);
+      }
+      spotRaf = requestAnimationFrame(draw);
+    }
+
+    function openSpotModal(spotId) {
+      activeSpot = SPOTS.find(s => s.id === spotId);
+      if (!activeSpot) return;
+      document.getElementById('spotModalTitle').textContent = activeSpot.title;
+      document.getElementById('spotModalSub').textContent = activeSpot.sub;
+      document.getElementById('spotVideoUrlInput').value = customSpotUrls[spotId] || '';
+
+      const tIdx = TRACKS.findIndex(t => t.id === activeSpot.trackId);
+      if (tIdx >= 0) playTrackByIndex(tIdx);
+
+      const url = customSpotUrls[spotId];
+      if (url) {
+        spotCanvas.classList.add('hidden');
+        spotVideo.classList.remove('hidden');
+        spotVideo.src = url;
+        spotVideo.play().catch(() => {});
+      } else {
+        spotVideo.pause();
+        spotVideo.classList.add('hidden');
+        spotCanvas.classList.remove('hidden');
+        startSpotVisualizer();
+      }
+      openModal('spotModal');
+    }
+
+    function closeSpotModal() {
+      if (spotRaf) cancelAnimationFrame(spotRaf);
+      spotVideo.pause();
+      closeModal('spotModal');
+    }
+
+    document.getElementById('applySpotUrlBtn').addEventListener('click', () => {
+      if (!activeSpot) return;
+      const url = document.getElementById('spotVideoUrlInput').value.trim();
+      if (!url) return;
+      customSpotUrls[activeSpot.id] = url;
+      spotCanvas.classList.add('hidden');
+      spotVideo.classList.remove('hidden');
+      spotVideo.src = url;
+      spotVideo.play().catch(() => showToast('Video URL se nije mogao automatski pokrenuti.'));
+    });
+
+    document.getElementById('useCanvasSpotBtn').addEventListener('click', () => {
+      spotVideo.pause();
+      spotVideo.classList.add('hidden');
+      spotCanvas.classList.remove('hidden');
+      startSpotVisualizer();
+    });
+
+    // Bottom Player Listeners
+    document.getElementById('playPauseBtn').addEventListener('click', togglePlayPause);
+    document.getElementById('prevBtn').addEventListener('click', () => playTrackByIndex(currentTrackIndex - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => playTrackByIndex(currentTrackIndex + 1));
+    document.getElementById('volumeSlider').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      if (masterGain) masterGain.gain.value = v;
+      externalAudio.volume = v;
+    });
+
+    // ---------------------------------------------------------
+    // 5. EMBEDDED GAME: SEJDONI: COW NIGHT RUN (EXACT LOGIC + CSS FIX)
+    // ---------------------------------------------------------
+    const SEJDONI_GAME_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SEJDONI: COW NIGHT RUN</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #0b0e17; color: #f8fafc;
+      font-family: 'Press Start 2P', monospace; overflow: hidden;
+    }
+    .mc-panel {
+      background: rgba(17, 24, 39, 0.88);
+      border: 3px solid #374151;
+      box-shadow: inset 0 0 0 2px #111827, 0 4px 0 #05070c;
+    }
+    .mc-btn {
+      background: linear-gradient(180deg, #4b5563 0%, #374151 100%);
+      border: 3px solid #111827;
+      box-shadow: inset 0 2px 0 #6b7280, inset 0 -3px 0 #1f2937, 0 3px 0 #05070c;
+      color: #f9fafb; transition: transform 0.06s ease, filter 0.1s ease; cursor: pointer;
+    }
+    .mc-btn:hover { filter: brightness(1.12); }
+    .mc-btn:active, .mc-btn.pressed { transform: translateY(2px); box-shadow: inset 0 2px 0 #1f2937, 0 1px 0 #05070c; }
+    .mc-btn-gold {
+      background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+      border: 3px solid #422006;
+      box-shadow: inset 0 3px 0 #fef08a, inset 0 -4px 0 #854d0e, 0 4px 0 #05070c;
+      color: #271203; text-shadow: 0 1px 0 rgba(255,255,255,0.4);
+    }
+    .title-gold {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 65%, #b45309 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 0 #1c1917) drop-shadow(0 0 12px rgba(245, 158, 11, 0.35));
+    }
+    canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; width: 100%; height: 100%; }
+    @keyframes pulseWarn { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.96); } }
+    .warn-flash { animation: pulseWarn 0.55s ease-in-out infinite; }
+    .heart-slot { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+    @media (min-width: 768px) { .heart-slot { width: 18px; height: 18px; } }
+    .keycap {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 24px; height: 22px; padding: 0 5px;
+      background: #1f2937; border: 2px solid #9ca3af; border-bottom-width: 3px;
+      border-radius: 3px; font-size: 9px; color: #fde047;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-[#0b0e17] overflow-hidden">
+  <header class="w-full shrink-0 bg-[#111521] border-b-4 border-[#1f2937] px-3 py-2 flex items-center justify-center relative z-20">
+    <h1 class="title-gold text-sm sm:text-lg md:text-2xl tracking-wider text-center leading-tight">SEJDONI: COW NIGHT RUN</h1>
+  </header>
+
+  <div class="w-full shrink-0 bg-[#0d111b]/95 border-b-2 border-[#374151] px-2 sm:px-4 py-1.5 z-20 flex flex-wrap items-center justify-between gap-2 text-[9px] sm:text-[10px]">
+    <div class="flex flex-col leading-tight min-w-[110px]">
+      <div class="text-white">SCORE: <span id="hudScore" class="text-amber-300">00,000</span></div>
+      <div class="text-gray-400 text-[8px] sm:text-[9px]">BEST: <span id="hudHighScore">00,000</span></div>
+    </div>
+    <div class="flex items-center gap-2">
+      <div id="hudNight" class="text-sky-300 bg-slate-900/90 border-2 border-slate-700 px-2 py-1 tracking-wide">NIGHT 1 - ESCAPE!</div>
+      <div id="hudWaveWarn" class="hidden text-red-400 warn-flash flex items-center gap-1"><span>⚠</span><span>WAVE!</span></div>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div class="flex items-center gap-1"><span class="text-amber-200 hidden sm:inline">SEJDONI:</span><span class="text-amber-200 sm:hidden">HP:</span><div id="hudPlayerHearts" class="flex items-center gap-0.5"></div></div>
+      <div class="flex items-center gap-1"><span class="text-amber-500">COW:</span><div id="hudCowHearts" class="flex items-center gap-0.5"></div></div>
+      <div class="flex items-center gap-1 text-amber-300"><span>🔥</span><span>x<span id="hudTorches">5</span></span></div>
+      <div class="flex items-center gap-1 text-lime-400 bg-slate-900 border border-slate-700 px-1.5 py-0.5"><span>x<span id="hudMult">1</span></span></div>
+    </div>
+  </div>
+
+  <main class="relative flex-1 w-full overflow-hidden bg-[#0a0e1a]">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="startOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-black/45 backdrop-blur-[1px] z-30 p-4">
+      <div class="mc-panel max-w-lg w-full p-5 sm:p-7 text-center flex flex-col items-center gap-4">
+        <div class="title-gold text-xl sm:text-3xl leading-snug">SEJDONI:<br>COW NIGHT RUN</div>
+        <p class="text-[10px] sm:text-xs text-gray-300 leading-relaxed max-w-md">
+          Lead your trusty brown cow across the cobblestone night road! Jump over walls &amp; holes, slash mobs, and drop flickering torches to survive the night.
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full text-[8px] sm:text-[9px] text-left bg-slate-950/70 p-3 border-2 border-slate-700">
+          <div class="flex items-center gap-1.5"><span class="keycap">A/D</span><span>Move / Sprint</span></div>
+          <div class="flex items-center gap-1.5"><span class="keycap">SPC</span><span>Jump + Pull</span></div>
+          <div class="flex items-center gap-1.5"><span class="keycap">E</span><span>Slash / Torch</span></div>
+        </div>
+        <button id="btnStartGame" class="mc-btn mc-btn-gold px-8 py-4 text-sm sm:text-base tracking-widest mt-1">▶ PLAY</button>
+      </div>
+    </div>
+
+    <div id="pauseOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-30 p-4">
+      <div class="mc-panel p-6 text-center flex flex-col items-center gap-4 min-w-[260px]">
+        <h2 class="text-xl text-amber-300">PAUSED</h2>
+        <button id="btnResume" class="mc-btn mc-btn-gold w-full py-3 text-xs">RESUME</button>
+        <button id="btnRestartPause" class="mc-btn w-full py-3 text-xs">RESTART</button>
+      </div>
+    </div>
+
+    <div id="gameOverOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-black/70 z-30 p-4">
+      <div class="mc-panel max-w-md w-full p-6 text-center flex flex-col items-center gap-4">
+        <h2 class="text-xl sm:text-2xl text-red-400">NIGHT FALLEN!</h2>
+        <div id="gameOverReason" class="text-[10px] text-gray-300">Sejdoni was overwhelmed!</div>
+        <div class="w-full bg-slate-950/80 border-2 border-slate-700 p-4 flex flex-col gap-2 text-[10px] sm:text-xs">
+          <div class="flex justify-between"><span class="text-gray-400">SCORE</span><span id="goScore" class="text-amber-300">00,000</span></div>
+          <div class="flex justify-between"><span class="text-gray-400">HIGH SCORE</span><span id="goHighScore" class="text-lime-400">00,000</span></div>
+          <div class="flex justify-between"><span class="text-gray-400">NIGHT REACHED</span><span id="goNight" class="text-sky-300">NIGHT 1</span></div>
+        </div>
+        <button id="btnPlayAgain" class="mc-btn mc-btn-gold px-6 py-3.5 text-xs sm:text-sm w-full">↻ PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <div id="floatingMsg" class="hidden pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 bg-slate-900/90 border-2 border-amber-400 text-amber-300 px-3 py-1.5 text-[10px] sm:text-xs z-20"></div>
+  </main>
+
+  <footer class="w-full shrink-0 bg-[#111521] border-t-4 border-[#1f2937] px-2 sm:px-4 py-2 z-20 flex flex-wrap items-center justify-between gap-2 text-[9px]">
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      <button id="btnLeft" class="mc-btn px-2.5 py-2 flex items-center gap-1.5"><span class="keycap">A</span><span class="hidden sm:inline">LEFT</span></button>
+      <button id="btnRight" class="mc-btn px-2.5 py-2 flex items-center gap-1.5"><span class="keycap">D</span><span class="hidden sm:inline">RUN</span></button>
+      <button id="btnJump" class="mc-btn px-2.5 py-2 flex items-center gap-1.5"><span class="keycap">SPACE</span><span class="hidden md:inline">JUMP / PULL</span></button>
+      <button id="btnAction" class="mc-btn px-2.5 py-2 flex items-center gap-1.5"><span class="keycap">E</span><span class="hidden md:inline">TORCH / SLASH</span></button>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-amber-300 text-[8px] sm:text-[9px]">POWER:</span>
+      <div class="w-24 sm:w-32 h-4 bg-slate-950 border-2 border-slate-600 p-0.5 flex items-center gap-0.5" id="powerBar"></div>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button id="btnPause" class="mc-btn px-2.5 py-2 text-[8px] sm:text-[9px]">⏸ PAUSE</button>
+      <button id="btnSound" class="mc-btn px-2.5 py-2 text-[8px] sm:text-[9px]">🔊 ON</button>
+      <button id="btnRestart" class="mc-btn px-2.5 py-2 text-[8px] sm:text-[9px]">↻</button>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      'use strict';
+      const AudioEngine = {
+        ctx: null, enabled: true,
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        },
+        toggle() { this.enabled = !this.enabled; return this.enabled; },
+        tone(type, startFreq, endFreq, duration, volume = 0.14, delay = 0) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(startFreq, now);
+          if (endFreq !== startFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          gain.gain.setValueAtTime(volume, now); gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + duration + 0.02);
+        },
+        noise(duration, volume = 0.12) {
+          if (!this.enabled || !this.ctx) return;
+          const len = Math.floor(this.ctx.sampleRate * duration);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          src.connect(gain); gain.connect(this.ctx.destination); src.start();
+        },
+        jump() { this.tone('square', 220, 480, 0.12, 0.1); },
+        cowJump() { this.tone('triangle', 150, 120, 0.16, 0.11); },
+        slash() { this.noise(0.11, 0.1); this.tone('sawtooth', 420, 110, 0.1, 0.09); },
+        torchPlace() { this.tone('triangle', 320, 620, 0.09, 0.12); this.noise(0.08, 0.05); },
+        pickupCarrot() { this.tone('square', 520, 780, 0.08, 0.09); this.tone('square', 780, 1040, 0.1, 0.08, 0.06); },
+        pickupApple() { this.tone('square', 440, 660, 0.09, 0.1); this.tone('square', 660, 880, 0.09, 0.1, 0.07); this.tone('square', 880, 1320, 0.18, 0.1, 0.14); },
+        pickupTorch() { this.tone('triangle', 480, 720, 0.11, 0.12); },
+        hurt() { this.tone('sawtooth', 190, 65, 0.22, 0.16); this.noise(0.1, 0.09); },
+        enemyHit() { this.tone('square', 260, 90, 0.1, 0.1); },
+        creeperHiss() { this.noise(0.28, 0.09); },
+        creeperBoom() { this.noise(0.32, 0.2); this.tone('sawtooth', 120, 32, 0.35, 0.2); },
+        powerUp() { this.tone('square', 330, 523, 0.09, 0.1); this.tone('square', 523, 659, 0.09, 0.1, 0.08); this.tone('square', 659, 1046, 0.22, 0.11, 0.16); },
+        wave() { this.tone('triangle', 196, 196, 0.16, 0.11); this.tone('triangle', 261, 261, 0.24, 0.11, 0.18); }
+      };
+
+      const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+      const ui = {
+        score: document.getElementById('hudScore'), highScore: document.getElementById('hudHighScore'),
+        night: document.getElementById('hudNight'), waveWarn: document.getElementById('hudWaveWarn'),
+        playerHearts: document.getElementById('hudPlayerHearts'), cowHearts: document.getElementById('hudCowHearts'),
+        torches: document.getElementById('hudTorches'), mult: document.getElementById('hudMult'),
+        powerBar: document.getElementById('powerBar'),
+        startOverlay: document.getElementById('startOverlay'), pauseOverlay: document.getElementById('pauseOverlay'),
+        gameOverOverlay: document.getElementById('gameOverOverlay'), gameOverReason: document.getElementById('gameOverReason'),
+        goScore: document.getElementById('goScore'), goHighScore: document.getElementById('goHighScore'), goNight: document.getElementById('goNight'),
+        floatingMsg: document.getElementById('floatingMsg'),
+        btnStart: document.getElementById('btnStartGame'), btnResume: document.getElementById('btnResume'),
+        btnRestartPause: document.getElementById('btnRestartPause'), btnPlayAgain: document.getElementById('btnPlayAgain'),
+        btnPause: document.getElementById('btnPause'), btnSound: document.getElementById('btnSound'), btnRestart: document.getElementById('btnRestart'),
+        btnLeft: document.getElementById('btnLeft'), btnRight: document.getElementById('btnRight'),
+        btnJump: document.getElementById('btnJump'), btnAction: document.getElementById('btnAction')
+      };
+
+      const HEART_FULL = '<svg viewBox="0 0 10 9" class="w-full h-full"><path d="M2 0h2v1h2V0h2v1h1v1h1v2H9v1H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V2h1V1h1V0z" fill="#180808"/><path d="M2 1h2v1h2V1h2v1h1v2H8v1H7v1H6v1H4V6H3V5H2V4H1V2h1V1z" fill="#ef4444"/><rect x="2" y="2" width="1" height="1" fill="#fca5a5"/></svg>';
+      const HEART_EMPTY = '<svg viewBox="0 0 10 9" class="w-full h-full"><path d="M2 0h2v1h2V0h2v1h1v1h1v2H9v1H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V2h1V1h1V0z" fill="#1f2937"/><path d="M2 1h2v1h2V1h2v1h1v2H8v1H7v1H6v1H4V6H3V5H2V4H1V2h1V1z" fill="#374151"/></svg>';
+      function renderHearts(el, cur, max) { let h=''; for (let i=0;i<max;i++) h+='<span class="heart-slot">'+(i<cur?HEART_FULL:HEART_EMPTY)+'</span>'; el.innerHTML=h; }
+      for (let i=0;i<10;i++) { const s=document.createElement('div'); s.className='flex-1 h-full bg-slate-800'; ui.powerBar.appendChild(s); }
+      function renderPowerBar(pct, active) {
+        const filled = Math.round((pct/100)*10);
+        for (let i=0;i<10;i++) ui.powerBar.children[i].style.backgroundColor = active ? '#fde047' : (i<filled ? (i>6?'#f59e0b':'#eab308') : '#1e293b');
+      }
+      function fmt(n) { return Math.floor(n).toString().padStart(5,'0').replace(/\\B(?=(\\d{3})+(?!\\d))/g,','); }
+      let toastTimer=0;
+      function showToast(txt, dur=1.6) { ui.floatingMsg.textContent=txt; ui.floatingMsg.classList.remove('hidden'); toastTimer=dur; }
+
+      const LS_KEY='sejdoni_cow_night_run_highscore_v1';
+      let highScore = parseInt(localStorage.getItem(LS_KEY)||'0',10)||0;
+      const S = {
+        mode:'menu', w:960, h:480, groundY:360, scrollX:0, speed:230, baseSpeed:230, score:0, night:1,
+        nightTimer:0, waveWarnTimer:0, multiplier:1, multTimer:0, torches:5, power:0, powerActiveTimer:0,
+        screenShake:0, lastTime:0, time:0, spawnObs:1.5, spawnEn:1.8, spawnCol:1.1, slashCd:0
+      };
+      const keys={left:false, right:false};
+      const player={x:240,y:0,vy:0,w:38,h:64,onGround:true,hp:5,maxHp:5,invuln:0,anim:0,slashTimer:0};
+      const cow={x:135,y:0,vy:0,w:56,h:42,onGround:true,hp:5,maxHp:5,invuln:0,anim:0,jumpQueue:[]};
+      let stars=[], bgTrees=[], obstacles=[], enemies=[], arrows=[], collectibles=[], placedTorches=[], particles=[];
+
+      function resize() {
+        const rect=canvas.parentElement.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+        canvas.width=Math.max(320,Math.floor(rect.width*dpr)); canvas.height=Math.max(240,Math.floor(rect.height*dpr));
+        ctx.setTransform(dpr,0,0,dpr,0,0); ctx.imageSmoothingEnabled=false;
+        S.w=rect.width; S.h=rect.height; S.groundY=Math.floor(S.h*0.78);
+        if(player.onGround) player.y=S.groundY; if(cow.onGround) cow.y=S.groundY;
+      }
+      function initScenery() {
+        stars=[]; for(let i=0;i<65;i++) stars.push({x:Math.random()*1400,y:Math.random()*240,size:Math.random()>0.75?3:2,twinkle:Math.random()*6.28});
+        bgTrees=[]; for(let i=0;i<14;i++) bgTrees.push({x:i*130+Math.random()*50,trunkH:48+Math.floor(Math.random()*34),canopyW:52+Math.floor(Math.random()*28),canopyH:34+Math.floor(Math.random()*18)});
+      }
+      function updateHUD() {
+        ui.score.textContent=fmt(S.score); ui.highScore.textContent=fmt(highScore);
+        ui.night.textContent='NIGHT '+S.night+' - ESCAPE!'; ui.torches.textContent=S.torches; ui.mult.textContent=S.multiplier;
+        renderHearts(ui.playerHearts,player.hp,player.maxHp); renderHearts(ui.cowHearts,cow.hp,cow.maxHp);
+        renderPowerBar(S.power, S.powerActiveTimer>0); ui.waveWarn.classList.toggle('hidden', S.waveWarnTimer<=0);
+      }
+      function resetGame() {
+        S.mode='playing'; S.scrollX=0; S.baseSpeed=235; S.speed=235; S.score=0; S.night=1; S.nightTimer=0; S.waveWarnTimer=0;
+        S.multiplier=1; S.multTimer=0; S.torches=5; S.power=0; S.powerActiveTimer=0; S.screenShake=0;
+        S.spawnObs=1.6; S.spawnEn=1.9; S.spawnCol=0.9; S.slashCd=0;
+        player.x=Math.min(280,Math.max(170,S.w*0.28)); player.y=S.groundY; player.vy=0; player.onGround=true; player.hp=5; player.invuln=0; player.slashTimer=0;
+        cow.x=player.x-108; cow.y=S.groundY; cow.vy=0; cow.onGround=true; cow.hp=5; cow.invuln=0; cow.jumpQueue=[];
+        obstacles=[]; enemies=[]; arrows=[]; collectibles=[]; placedTorches=[]; particles=[];
+        ui.startOverlay.classList.add('hidden'); ui.pauseOverlay.classList.add('hidden'); ui.gameOverOverlay.classList.add('hidden');
+        ui.btnPause.textContent='⏸ PAUSE'; updateHUD(); showToast('NIGHT 1 - RUN!',1.5);
+      }
+      function spawnParticles(x,y,color,count=8,speed=130) {
+        for(let i=0;i<count;i++) {
+          const a=Math.random()*6.28, sp=(0.35+Math.random()*0.85)*speed;
+          particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-45,size:3+Math.floor(Math.random()*4),color,life:0.35+Math.random()*0.35,maxLife:0.7});
+        }
+      }
+      function doJump() {
+        if(S.mode!=='playing') return; AudioEngine.init();
+        if(player.onGround) { player.vy=-560; player.onGround=false; AudioEngine.jump(); spawnParticles(player.x,S.groundY,'#a8a29e',6,90); cow.jumpQueue.push(0.24); }
+      }
+      function doAction() {
+        if(S.mode!=='playing') return; AudioEngine.init(); if(S.slashCd>0) return;
+        S.slashCd=0.28; player.slashTimer=0.24; AudioEngine.slash(); let hits=0;
+        for(let i=enemies.length-1;i>=0;i--) {
+          const e=enemies[i], dx=e.x-player.x, dy=Math.abs((e.y-e.h*0.5)-(player.y-player.h*0.5));
+          if(dx>-120 && dx<145 && dy<75) {
+            e.hp--; e.hitFlash=0.16; e.x+=dx>=0?58:-48; hits++; spawnParticles(e.x,e.y-e.h*0.5,'#fde047',8,150);
+            if(e.hp<=0) { S.score+=(e.type==='creeper'?180:120)*S.multiplier; spawnParticles(e.x,e.y-e.h*0.5,e.type==='creeper'?'#4ade80':'#d1d5db',12,180); enemies.splice(i,1); }
+          }
+        }
+        if(hits>0) AudioEngine.enemyHit();
+        if(S.torches>0) { S.torches--; placedTorches.push({x:player.x+12,y:S.groundY,life:6.5,flicker:Math.random()*10}); AudioEngine.torchPlace(); spawnParticles(player.x+12,S.groundY-26,'#fb923c',7,90); }
+      }
+      function gameOver(reason) {
+        S.mode='gameover';
+        if(S.score>highScore) { highScore=Math.floor(S.score); try{localStorage.setItem(LS_KEY,String(highScore));}catch(e){} }
+        ui.gameOverReason.textContent=reason; ui.goScore.textContent=fmt(S.score); ui.goHighScore.textContent=fmt(highScore);
+        ui.goNight.textContent='NIGHT '+S.night; ui.gameOverOverlay.classList.remove('hidden'); updateHUD();
+      }
+      function damagePlayer(a, reason) {
+        if(player.invuln>0||S.powerActiveTimer>0) return;
+        player.hp=Math.max(0,player.hp-a); player.invuln=1.05; S.screenShake=0.28; S.multiplier=1;
+        AudioEngine.hurt(); spawnParticles(player.x,player.y-32,'#ef4444',12,160);
+        if(player.hp<=0) gameOver(reason||'Sejdoni was overwhelmed!');
+      }
+      function damageCow(a) {
+        if(cow.invuln>0||S.powerActiveTimer>0) return;
+        cow.hp=Math.max(0,cow.hp-a); cow.invuln=1.1; S.screenShake=0.24;
+        AudioEngine.hurt(); spawnParticles(cow.x,cow.y-22,'#92400e',10,140);
+        if(cow.hp<=0) gameOver('Your trusty cow ran out of hearts!');
+      }
+      function togglePause() {
+        if(S.mode==='playing') { S.mode='paused'; ui.pauseOverlay.classList.remove('hidden'); ui.btnPause.textContent='▶ RESUME'; }
+        else if(S.mode==='paused') { S.mode='playing'; ui.pauseOverlay.classList.add('hidden'); ui.btnPause.textContent='⏸ PAUSE'; S.lastTime=performance.now(); }
+      }
+
+      function update(dt) {
+        S.time+=dt;
+        if(toastTimer>0) { toastTimer-=dt; if(toastTimer<=0) ui.floatingMsg.classList.add('hidden'); }
+        if(S.mode==='menu') { S.scrollX+=85*dt; player.anim+=dt*7; cow.anim+=dt*6; return; }
+        if(S.mode!=='playing') return;
+
+        S.nightTimer+=dt;
+        if(S.nightTimer>=22) { S.nightTimer=0; S.night++; S.baseSpeed=Math.min(410,235+(S.night-1)*28); S.waveWarnTimer=3.2; AudioEngine.wave(); showToast('NIGHT '+S.night+' - INCOMING WAVE!',2.2); S.torches=Math.min(9,S.torches+1); }
+        if(S.waveWarnTimer>0) S.waveWarnTimer-=dt;
+        if(S.powerActiveTimer>0) { S.powerActiveTimer-=dt; S.speed=S.baseSpeed*1.28; if(S.powerActiveTimer<=0) S.power=0; } else S.speed=S.baseSpeed;
+        if(S.multTimer>0) { S.multTimer-=dt; if(S.multTimer<=0 && S.multiplier>1) { S.multiplier=Math.max(1,S.multiplier-1); S.multTimer=6; } }
+        S.score+=dt*22*S.multiplier; S.scrollX+=S.speed*dt;
+        if(S.screenShake>0) S.screenShake-=dt; if(S.slashCd>0) S.slashCd-=dt;
+        if(player.slashTimer>0) player.slashTimer-=dt; if(player.invuln>0) player.invuln-=dt; if(cow.invuln>0) cow.invuln-=dt;
+
+        const maxX=Math.min(S.w*0.62,560);
+        if(keys.left) player.x-=230*dt; if(keys.right) player.x+=230*dt;
+        player.x=Math.max(155,Math.min(maxX,player.x));
+        player.vy+=1480*dt; player.y+=player.vy*dt;
+        if(player.y>=S.groundY) { player.y=S.groundY; player.vy=0; player.onGround=true; }
+        player.anim+=dt*(player.onGround?12:4);
+
+        cow.x+=(player.x-105-cow.x)*Math.min(1,dt*6.5);
+        for(let i=cow.jumpQueue.length-1;i>=0;i--) { cow.jumpQueue[i]-=dt; if(cow.jumpQueue[i]<=0) { cow.jumpQueue.splice(i,1); if(cow.onGround) { cow.vy=-530; cow.onGround=false; AudioEngine.cowJump(); } } }
+        cow.vy+=1480*dt; cow.y+=cow.vy*dt;
+        if(cow.y>=S.groundY) { cow.y=S.groundY; cow.vy=0; cow.onGround=true; }
+        cow.anim+=dt*(cow.onGround?10:3);
+
+        S.spawnObs-=dt; if(S.spawnObs<=0) { const isHole=Math.random()<0.3; obstacles.push({type:isHole?'hole':'wall',x:S.w+40,y:S.groundY,w:isHole?74:40,h:isHole?16:36,hitP:false,hitC:false}); S.spawnObs=Math.max(1.35,2.6-S.night*0.14)+Math.random()*0.8; }
+        S.spawnEn-=dt; if(S.spawnEn<=0) { const r=Math.random(), type=r>0.7?'creeper':(r>0.42?'skeleton':'zombie'); enemies.push({type,x:S.w+50,y:S.groundY,w:36,h:type==='creeper'?58:62,hp:type==='zombie'?2:1,vx:type==='zombie'?58:(type==='creeper'?72:34),anim:Math.random()*10,fuse:0,hitFlash:0,shootTimer:1.8+Math.random()}); S.spawnEn=Math.max(1.15,2.4-S.night*0.15)+Math.random()*0.9; }
+        S.spawnCol-=dt; if(S.spawnCol<=0) { const r=Math.random(), type=r>0.85?'apple':(r>0.68?'torch':'carrot'); collectibles.push({type,x:S.w+30,y:S.groundY-(Math.random()>0.4?26:86),bob:Math.random()*6.28}); S.spawnCol=1.0+Math.random()*0.85; }
+
+        for(let i=obstacles.length-1;i>=0;i--) {
+          const o=obstacles[i]; o.x-=S.speed*dt; if(o.x+o.w<-60){obstacles.splice(i,1);continue;}
+          if(!o.hitP) { if(o.type==='wall' && player.x+14>o.x && player.x-14<o.x+o.w && player.y>S.groundY-o.h+6){o.hitP=true;damagePlayer(1,'Sejdoni tripped into a wall!');} else if(o.type==='hole' && player.x>o.x+10 && player.x<o.x+o.w-10 && player.y>=S.groundY-4){o.hitP=true;player.vy=-420;player.onGround=false;damagePlayer(1,'Sejdoni stumbled into a pit!');} }
+          if(!o.hitC) { if(o.type==='wall' && cow.x+20>o.x && cow.x-20<o.x+o.w && cow.y>S.groundY-o.h+6){o.hitC=true;damageCow(1);} else if(o.type==='hole' && cow.x>o.x+12 && cow.x<o.x+o.w-12 && cow.y>=S.groundY-4){o.hitC=true;cow.vy=-400;cow.onGround=false;damageCow(1);} }
+        }
+        for(let i=placedTorches.length-1;i>=0;i--) {
+          const t=placedTorches[i]; t.x-=S.speed*dt*0.45; t.life-=dt; t.flicker+=dt*16; if(t.life<=0||t.x<-40){placedTorches.splice(i,1);continue;}
+          for(let j=enemies.length-1;j>=0;j--) { const e=enemies[j]; if(Math.abs(e.x-t.x)<42){e.hp-=dt*1.4;e.x+=55*dt;if(e.hp<=0){S.score+=100*S.multiplier;enemies.splice(j,1);}} }
+        }
+        for(let i=enemies.length-1;i>=0;i--) {
+          const e=enemies[i]; e.x-=(S.speed+e.vx)*dt; e.anim+=dt*8; if(e.hitFlash>0) e.hitFlash-=dt;
+          if(e.type==='skeleton') { e.shootTimer-=dt; if(e.shootTimer<=0 && e.x>player.x+80 && e.x<S.w-20){e.shootTimer=2.6;arrows.push({x:e.x-16,y:e.y-38,vx:-290-S.speed*0.65,w:22,h:4});} }
+          if(e.type==='creeper') { if(Math.abs(e.x-player.x)<95 && e.fuse===0){e.fuse=0.01;AudioEngine.creeperHiss();} if(e.fuse>0){e.fuse+=dt;if(e.fuse>0.65){AudioEngine.creeperBoom();spawnParticles(e.x,e.y-30,'#4ade80',18,220);S.screenShake=0.35;if(Math.abs(e.x-player.x)<95&&Math.abs(e.y-player.y)<70)damagePlayer(1,'A Creeper blew up Sejdoni!');if(Math.abs(e.x-cow.x)<95&&Math.abs(e.y-cow.y)<70)damageCow(1);enemies.splice(i,1);continue;}} }
+          if(Math.abs(e.x-player.x)<28&&Math.abs(e.y-player.y)<42){damagePlayer(1,'A '+e.type+' caught Sejdoni!');e.x+=45;}
+          if(Math.abs(e.x-cow.x)<34&&Math.abs(e.y-cow.y)<36){damageCow(1);e.x+=45;}
+          if(e.x<-80) enemies.splice(i,1);
+        }
+        for(let i=arrows.length-1;i>=0;i--) {
+          const a=arrows[i]; a.x+=a.vx*dt;
+          if(Math.abs(a.x-player.x)<20&&a.y>player.y-player.h&&a.y<player.y){damagePlayer(1,'Shot by a Skeleton arrow!');arrows.splice(i,1);continue;}
+          if(Math.abs(a.x-cow.x)<26&&a.y>cow.y-cow.h&&a.y<cow.y){damageCow(1);arrows.splice(i,1);continue;}
+          if(a.x<-40) arrows.splice(i,1);
+        }
+        for(let i=collectibles.length-1;i>=0;i--) {
+          const c=collectibles[i]; c.x-=S.speed*dt; c.bob+=dt*5; const cy=c.y+Math.sin(c.bob)*5;
+          if((Math.abs(c.x-player.x)<34&&Math.abs(cy-(player.y-30))<44)||(Math.abs(c.x-cow.x)<36&&Math.abs(cy-(cow.y-20))<36)) {
+            if(c.type==='carrot'){S.multiplier=Math.min(5,S.multiplier+1);S.multTimer=8;S.score+=75*S.multiplier;S.power=Math.min(100,S.power+16);AudioEngine.pickupCarrot();spawnParticles(c.x,cy,'#fb923c',8,120);}
+            else if(c.type==='apple'){S.score+=250*S.multiplier;player.hp=Math.min(5,player.hp+1);cow.hp=Math.min(5,cow.hp+1);S.power=Math.min(100,S.power+32);AudioEngine.pickupApple();showToast('GOLDEN APPLE! +1 HP',1.3);}
+            else{S.torches=Math.min(9,S.torches+2);S.score+=50*S.multiplier;AudioEngine.pickupTorch();}
+            if(S.power>=100&&S.powerActiveTimer<=0){S.powerActiveTimer=6.5;AudioEngine.powerUp();showToast('GOLDEN SHIELD ACTIVE!',1.8);}
+            collectibles.splice(i,1); continue;
+          }
+          if(c.x<-50) collectibles.splice(i,1);
+        }
+        for(let i=particles.length-1;i>=0;i--) { const p=particles[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=420*dt; p.life-=dt; if(p.life<=0) particles.splice(i,1); }
+        updateHUD();
+      }
+
+      function drawTorch(x,bottomY,scale=1,phase=0) {
+        ctx.save(); ctx.translate(Math.floor(x),Math.floor(bottomY)); ctx.scale(scale,scale);
+        const glow=26+Math.sin(phase)*5, grd=ctx.createRadialGradient(0,-28,2,0,-28,glow);
+        grd.addColorStop(0,'rgba(251,191,36,0.65)'); grd.addColorStop(0.5,'rgba(249,115,22,0.22)'); grd.addColorStop(1,'rgba(249,115,22,0)');
+        ctx.fillStyle=grd; ctx.fillRect(-glow,-28-glow,glow*2,glow*2);
+        ctx.fillStyle='#78350f'; ctx.fillRect(-3,-24,6,24);
+        ctx.fillStyle='#f97316'; ctx.fillRect(-5,-34,10,10);
+        ctx.fillStyle='#fde047'; ctx.fillRect(-3,-32,6,6); ctx.restore();
+      }
+      function render() {
+        ctx.save();
+        if(S.screenShake>0) ctx.translate((Math.random()-0.5)*10,(Math.random()-0.5)*8);
+        const w=S.w, h=S.h, gy=S.groundY;
+        const grad=ctx.createLinearGradient(0,0,0,gy); grad.addColorStop(0,'#090d1b'); grad.addColorStop(0.65,'#121b33'); grad.addColorStop(1,'#1d2742');
+        ctx.fillStyle=grad; ctx.fillRect(0,0,w,gy);
+        for(const s of stars){const sx=((s.x-S.scrollX*0.04)%(w+40)+(w+40))%(w+40)-20;ctx.fillStyle='rgba(241,245,249,'+(0.45+0.55*Math.sin(S.time*2.5+s.twinkle))+')';ctx.fillRect(Math.floor(sx),Math.floor(s.y),s.size,s.size);}
+        const mx=Math.floor(w*0.74), my=48; ctx.fillStyle='rgba(226,232,240,0.14)'; ctx.fillRect(mx-10,my-10,68,68); ctx.fillStyle='#e2e8f0'; ctx.fillRect(mx,my,48,48);
+        for(const t of bgTrees){const tx=((t.x-S.scrollX*0.25)%(w+260)+(w+260))%(w+260)-100,b=gy-26;ctx.fillStyle='#3b2416';ctx.fillRect(Math.floor(tx-8),b-t.trunkH,16,t.trunkH);ctx.fillStyle='#14532d';ctx.fillRect(Math.floor(tx-t.canopyW/2),b-t.trunkH-t.canopyH+8,t.canopyW,t.canopyH);}
+        const fStep=56, fOff=-(S.scrollX*0.65)%fStep; ctx.fillStyle='#713f12'; ctx.fillRect(0,gy-44,w,6); ctx.fillRect(0,gy-28,w,6);
+        for(let fx=fOff-fStep;fx<w+fStep;fx+=fStep){const ix=Math.floor(fx);ctx.fillStyle='#5c310e';ctx.fillRect(ix,gy-50,8,50);if(Math.abs(Math.round((fx+S.scrollX*0.65)/fStep))%3===0)drawTorch(ix+4,gy-50,0.9,S.time*12);}
+        const blk=32, off=-(S.scrollX%blk); ctx.fillStyle='#4b5563'; ctx.fillRect(0,gy,w,h-gy);
+        for(let bx=off-blk;bx<w+blk;bx+=blk){const x=Math.floor(bx);ctx.fillStyle='#9ca3af';ctx.fillRect(x,gy,blk-2,6);ctx.fillStyle='#52525b';ctx.fillRect(x,gy+16,blk-4,20);}
+        for(const o of obstacles){if(o.type==='wall'){ctx.fillStyle='#6b7280';ctx.fillRect(Math.floor(o.x),o.y-o.h,o.w,o.h);ctx.fillStyle='#9ca3af';ctx.fillRect(Math.floor(o.x)+2,o.y-o.h+2,o.w-4,8);}else{ctx.fillStyle='#030712';ctx.fillRect(Math.floor(o.x),o.y,o.w,28);}}
+        for(const t of placedTorches) drawTorch(t.x,t.y,1.05,t.flicker);
+        for(const c of collectibles){const x=Math.floor(c.x),y=Math.floor(c.y+Math.sin(c.bob)*5);ctx.save();ctx.translate(x,y);if(c.type==='carrot'){ctx.fillStyle='#22c55e';ctx.fillRect(-3,-14,6,6);ctx.fillStyle='#f97316';ctx.fillRect(-5,-8,10,12);}else if(c.type==='apple'){ctx.fillStyle='#fde047';ctx.fillRect(-10,-10,20,18);}else drawTorch(0,10,0.9,S.time*14);ctx.restore();}
+        // Leash
+        ctx.strokeStyle='#92400e'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(player.x-10,player.y-28); ctx.quadraticCurveTo((player.x+cow.x)/2,(player.y+cow.y)/2-14,cow.x+18,cow.y-34); ctx.stroke();
+        // Cow
+        ctx.save(); if(cow.invuln>0&&Math.floor(cow.invuln*16)%2===0) ctx.globalAlpha=0.45; ctx.translate(Math.floor(cow.x),Math.floor(cow.y));
+        const cLeg=Math.sin(cow.anim)*5; ctx.fillStyle='#451a03'; ctx.fillRect(-22+cLeg,-16,8,16); ctx.fillRect(10-cLeg,-16,8,16);
+        ctx.fillStyle='#78350f'; ctx.fillRect(-26,-38,46,24); ctx.fillRect(12,-48,22,22); ctx.fillStyle='#fda4af'; ctx.fillRect(20,-34,14,8); ctx.restore();
+        // Player ("sejdoni")
+        ctx.save(); if(player.invuln>0&&Math.floor(player.invuln*16)%2===0) ctx.globalAlpha=0.45; ctx.translate(Math.floor(player.x),Math.floor(player.y));
+        if(S.powerActiveTimer>0){ctx.strokeStyle='rgba(253,224,71,0.85)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(0,-32,42,0,6.28);ctx.stroke();}
+        const pLeg=Math.sin(player.anim)*7; ctx.fillStyle='#ca8a04'; ctx.fillRect(-9+pLeg,-22,9,18); ctx.fillRect(-pLeg,-22,9,18);
+        ctx.fillStyle='#eab308'; ctx.fillRect(-11,-44,22,22); ctx.fillStyle='#fed7aa'; ctx.fillRect(-11,-64,22,20);
+        ctx.fillStyle='#facc15'; ctx.fillRect(-13,-68,26,10); ctx.fillStyle='#fde047'; ctx.fillRect(10,-48,5,24);
+        ctx.font='bold 11px "Press Start 2P",monospace'; ctx.fillStyle='rgba(0,0,0,0.55)'; ctx.fillRect(-44,-92,88,18);
+        ctx.fillStyle='#f8fafc'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('sejdoni',0,-83);
+        if(player.slashTimer>0){ctx.strokeStyle='rgba(253,224,71,0.8)';ctx.lineWidth=6;ctx.beginPath();ctx.arc(10,-34,58,-1.1,1.1);ctx.stroke();}
+        ctx.restore();
+        // Enemies
+        for(const e of enemies){ctx.save();ctx.translate(Math.floor(e.x),Math.floor(e.y));const f=e.hitFlash>0;ctx.fillStyle=f?'#fff':(e.type==='zombie'?'#65a30d':(e.type==='skeleton'?'#e5e7eb':'#22c55e'));ctx.fillRect(-10,-62,20,62);ctx.restore();}
+        // Arrows & particles
+        ctx.fillStyle='#e5e7eb'; for(const a of arrows) ctx.fillRect(Math.floor(a.x),Math.floor(a.y),a.w,a.h);
+        for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.maxLife);ctx.fillStyle=p.color;ctx.fillRect(Math.floor(p.x),Math.floor(p.y),p.size,p.size);}
+        ctx.globalAlpha=1; ctx.restore();
+      }
+      function loop(now) { if(!S.lastTime) S.lastTime=now; const dt=Math.min(0.05,(now-S.lastTime)/1000); S.lastTime=now; update(dt); render(); requestAnimationFrame(loop); }
+
+      window.addEventListener('keydown', e => {
+        if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code)) e.preventDefault();
+        if(e.code==='KeyA'||e.code==='ArrowLeft') keys.left=true;
+        if(e.code==='KeyD'||e.code==='ArrowRight') keys.right=true;
+        if((e.code==='Space'||e.code==='KeyW'||e.code==='ArrowUp')&&S.mode==='playing') doJump();
+        if((e.code==='KeyE'||e.code==='KeyF')&&S.mode==='playing') doAction();
+        if((e.code==='KeyP'||e.code==='Escape')&&(S.mode==='playing'||S.mode==='paused')) togglePause();
+      });
+      window.addEventListener('keyup', e => { if(e.code==='KeyA'||e.code==='ArrowLeft') keys.left=false; if(e.code==='KeyD'||e.code==='ArrowRight') keys.right=false; });
+      function bindHold(b,k){b.addEventListener('mousedown',()=>{keys[k]=true;b.classList.add('pressed');});b.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true;b.classList.add('pressed');},{passive:false});window.addEventListener('mouseup',()=>{keys[k]=false;b.classList.remove('pressed');});window.addEventListener('touchend',()=>{keys[k]=false;b.classList.remove('pressed');});}
+      bindHold(ui.btnLeft,'left'); bindHold(ui.btnRight,'right');
+      ui.btnJump.onclick=doJump; ui.btnAction.onclick=doAction;
+      ui.btnStart.onclick=()=>{AudioEngine.init();resetGame();}; ui.btnPlayAgain.onclick=()=>{AudioEngine.init();resetGame();};
+      ui.btnResume.onclick=togglePause; ui.btnRestartPause.onclick=()=>{AudioEngine.init();resetGame();};
+      ui.btnRestart.onclick=()=>{AudioEngine.init();resetGame();}; ui.btnPause.onclick=togglePause;
+      ui.btnSound.onclick=()=>{AudioEngine.init();ui.btnSound.textContent=AudioEngine.toggle()?'🔊 ON':'🔇 OFF';};
+      window.addEventListener('resize', resize);
+      window.addEventListener('load', ()=>{resize();initScenery();player.x=Math.min(280,Math.max(170,S.w*0.28));player.y=S.groundY;cow.x=player.x-108;cow.y=S.groundY;updateHUD();requestAnimationFrame(loop);});
+    })();
+  <\/script>
+</body>
+</html>`;
+
+    const gameFrame = document.getElementById('gameFrame');
+    gameFrame.srcdoc = SEJDONI_GAME_HTML;
+
+    document.getElementById('focusGameBtn').addEventListener('click', () => {
+      document.getElementById('igrica').scrollIntoView({ behavior: 'smooth' });
+      gameFrame.focus();
+      showToast('Igrica fokusirana — pritisni PLAY i koristi A/D, SPACE, E!');
+    });
+
+    document.getElementById('fullscreenGameBtn').addEventListener('click', () => {
+      const el = document.getElementById('gameCabinet');
+      if (!document.fullscreenElement) {
+        el.requestFullscreen?.().catch(() => showToast('Fullscreen nije dostupan u ovom browseru.'));
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    // ---------------------------------------------------------
+    // 6. INIT
+    // ---------------------------------------------------------
+    buildHeroEq();
+    renderAlbums();
+    renderSpots();
+    updatePlayerUI();
+  </script>
+<script src="pjesme.js"></script>
+</body>
+</html>
